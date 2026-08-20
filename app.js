@@ -103,13 +103,13 @@ app.get('/tickets/:id', async (req, res) => {
 
     } catch (err) {
 
-        console.error(err);
+    console.error(err);
 
-        res.status(500).json({
-            error: 'Error fetching ticket'
-        });
+    res.status(500).json({
+        error:' Error fetching ticket'
+    });
 
-    }
+}
 
 });
 
@@ -436,11 +436,157 @@ app.post('/tickets', async (req, res) => {
     }
 
 });
+// =========================
+// DELETE TICKET
+// =========================
 
+app.delete('/tickets/:id', async (req, res) => {
 
+    try {
+
+        const { id } = req.params;
+
+        const result = await pool.query(
+            `DELETE FROM tickets
+             WHERE ticket_id = $1
+             RETURNING *`,
+            [id]
+        );
+
+        if (result.rows.length === 0) {
+
+            return res.status(404).json({
+                error: 'Ticket not found'
+            });
+
+        }
+
+        res.json({
+            message: 'Ticket deleted successfully',
+            ticket: result.rows[0]
+        });
+
+    } catch (err) {
+
+        console.error(err);
+
+        res.status(500).json({
+            error: 'Error deleting ticket'
+        });
+
+    }
+
+});
+// =========================
+// UPDATE TICKET
+// =========================
+
+app.put('/tickets/:id', async (req, res) => {
+
+    try {
+
+        const { id } = req.params;
+
+        const {
+            subject,
+            description,
+            priority,
+            category,
+            assigned_agent_id
+        } = req.body;
+
+        // Allowed values
+        const allowedPriorities = [
+            'Low',
+            'Medium',
+            'High',
+            'Urgent'
+        ];
+
+        const allowedCategories = [
+            'Account',
+            'Payment',
+            'Technical',
+            'Shipping',
+            'Refund',
+            'Other'
+        ];
+
+        // Validate priority if provided
+        if (priority && !allowedPriorities.includes(priority)) {
+
+            return res.status(400).json({
+                error: 'Invalid priority',
+                allowedPriorities: allowedPriorities
+            });
+
+        }
+
+        // Validate category if provided
+        if (category && !allowedCategories.includes(category)) {
+
+            return res.status(400).json({
+                error: 'Invalid category',
+                allowedCategories: allowedCategories
+            });
+
+        }
+
+        // Check if ticket exists
+        const existingTicket = await pool.query(
+            'SELECT * FROM tickets WHERE ticket_id = $1',
+            [id]
+        );
+
+        if (existingTicket.rows.length === 0) {
+
+            return res.status(404).json({
+                error: 'Ticket not found'
+            });
+
+        }
+
+        const currentTicket = existingTicket.rows[0];
+
+        // Update ticket
+        const result = await pool.query(
+            `UPDATE tickets
+             SET
+                subject = $1,
+                description = $2,
+                priority = $3,
+                category = $4,
+                assigned_agent_id = $5,
+                updated_at = CURRENT_TIMESTAMP
+             WHERE ticket_id = $6
+             RETURNING *`,
+            [
+                subject ?? currentTicket.subject,
+                description ?? currentTicket.description,
+                priority ?? currentTicket.priority,
+                category ?? currentTicket.category,
+                assigned_agent_id ?? currentTicket.assigned_agent_id,
+                id
+            ]
+        );
+
+        res.json(result.rows[0]);
+
+    } catch (err) {
+
+        console.error(err);
+
+        res.status(500).json({
+            error: 'Error updating ticket'
+        });
+
+    }
+
+});
 // =========================
 // START SERVER
 // =========================
+
 
 app.listen(5000, () => {
 
